@@ -257,6 +257,30 @@ if (xlsxPkg.version !== "0.20.3") die(`xlsx is ${xlsxPkg.version}, expected 0.20
 if (ironPkg.license !== "MIT OR Apache-2.0") die(`@ironcalc/wasm-xlsx license is ${ironPkg.license}`);
 if (!ironDts.includes("static fromXlsx(")) die("@ironcalc/wasm-xlsx does not declare Model.fromXlsx");
 
+function excelSources(list) {
+  const groups = new Map();
+  for (const fixture of list) {
+    const src = fixture.primary_source;
+    if (!src || typeof src.where !== "string" || src.where === "" || typeof src.when !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(src.when)) {
+      die(`${fixture.id} does not record primary_source.where and primary_source.when`);
+    }
+    const key = `${src.where}\0${src.when}`;
+    let group = groups.get(key);
+    if (!group) {
+      group = { where: src.where, when: src.when, cells: 0, fixtures: [] };
+      groups.set(key, group);
+    }
+    group.cells += fixture.cases.length;
+    group.fixtures.push(fixture.id);
+  }
+  const found = [...groups.values()].sort((a, b) => b.cells - a.cells || a.fixtures[0].localeCompare(b.fixtures[0]));
+  const covered = found.reduce((sum, group) => sum + group.cells, 0);
+  if (covered !== list.reduce((sum, fixture) => sum + fixture.cases.length, 0)) {
+    die("Excel source groups do not cover every fixture cell");
+  }
+  return found;
+}
+
 const payload = {
   generatedFrom: ["suite/baseline.json", "fixtures/fixtures.json"],
   tolerance: "1e-12",
@@ -267,6 +291,7 @@ const payload = {
   cells: outCells,
   samples: SAMPLES.map((file) => ({ file, id: file.replace(/\.xlsx$/, "") })),
   runtime: { package: ironPkg.name, ironcalc: ironPkg.version, sheetjs: xlsxPkg.version },
+  excelSources: excelSources(fixtures),
 };
 
 if (payload.fixtureCount !== baseline.fixtures) {

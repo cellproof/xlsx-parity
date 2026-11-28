@@ -18,12 +18,13 @@
       <a href="#scoreboard">Scoreboard</a>
     </nav>
   </header>
-  <p class="lede">In-browser check of formula cells against IronCalc, and the committed baseline for the same fixtures.</p>
+  <p class="lede" id="lede"></p>
+  <p class="excel-source" id="excel-source"></p>
 
   <main>
     <section id="scanner">
       <h2>Scanner</h2>
-      <p id="engine-status" data-engine="loading">IronCalc wasm: loading.</p>
+      <p id="engine-status" data-engine="loading">Loading the calculator…</p>
       <div id="drop" class="drop">
         <p class="drop-title">Drop a .xlsx file</p>
         <p>Runs 100% locally in your browser. Your spreadsheet never leaves your machine.</p>
@@ -44,6 +45,11 @@
       <div id="scoreboard-root"></div>
     </section>
   </main>
+  <footer>
+    <a href="https://github.com/cellproof/xlsx-parity">xlsx-parity on GitHub</a>
+    <span>MIT OR Apache-2.0</span>
+    <a href="https://github.com/cellproof/xlsx-parity/issues">Found a mismatch? Open an issue</a>
+  </footer>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

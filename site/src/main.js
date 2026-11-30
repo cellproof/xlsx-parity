@@ -65,7 +65,7 @@ async function loadSample(sample) {
 async function runScan(bytes, fileName) {
   if (!wasmReady || scanning) return;
   scanning = true;
-  setEngineStatus("ready", `${IRON_PACKAGE} ${IRON_VERSION}: scanning ${fileName} with Model.fromXlsx.`);
+  setEngineStatus("ready", `Checking ${fileName}…`);
   scanOut.hidden = false;
   scanOut.replaceChildren(text("p", `Scanning ${fileName}…`, { class: "meta" }));
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -79,7 +79,7 @@ async function runScan(bytes, fileName) {
     scanOut.replaceChildren(text("p", message, { class: "summary", "data-scan-status": "error" }));
   } finally {
     scanning = false;
-    setEngineStatus("ready", `${IRON_PACKAGE} ${IRON_VERSION} ready. Workbooks load with Model.fromXlsx.`);
+    setEngineStatus("ready", "Ready. Your file stays in this browser.");
   }
 }
 
@@ -166,7 +166,7 @@ function renderScan(result) {
       if (onlyMisses && row.status === "match") return false;
       if (sheet && row.sheet !== sheet) return false;
       if (!query) return true;
-      const hay = [row.sheet, row.cell, row.formula, excelText(row), ironText(row), row.status].join(" ").toLowerCase();
+      const hay = [row.sheet, row.cell, row.formula, displayFormula(row.formula), excelText(row), ironText(row), row.status].join(" ").toLowerCase();
       return hay.includes(query);
     });
     body.replaceChildren();
@@ -180,7 +180,7 @@ function renderScan(result) {
       tr.append(
         text("td", row.sheet),
         text("td", row.cell),
-        text("td", row.formula, { class: "formula" }),
+        text("td", displayFormula(row.formula), { class: "formula" }),
         text("td", row.excelCached ? excelText(row) : "(no cached value)", { "data-col": "excel" }),
         text("td", ironText(row), { "data-col": "iron" }),
         text("td", statusLabel(row.status), { class: "status" }),
@@ -235,7 +235,12 @@ function renderScan(result) {
     URL.revokeObjectURL(url);
   });
 
-  scanOut.replaceChildren(banner, toolbar, shown, wrap);
+  const caveat = text(
+    "p",
+    "The cached value is whatever was last saved in the file. It reflects Excel only if Excel saved the file last. For a true comparison, open and save the file in Excel first.",
+    { class: "cache-caveat", id: "cache-caveat" },
+  );
+  scanOut.replaceChildren(banner, toolbar, caveat, shown, wrap);
   paint();
 }
 
@@ -260,11 +265,6 @@ function engineHeader(engine) {
   const th = text("th", null, { class: "engine", title: `${engine.engine} ${engine.version} ${engine.mode}` });
   th.append(text("span", lines[0]), text("span", lines[1], { class: "sub" }));
   return th;
-}
-
-function missLabel(count) {
-  if (count === 1) return "1 miss";
-  return `${count} misses`;
 }
 
 function statusLabel(status) {
@@ -302,41 +302,99 @@ function markdownReport(result) {
   for (const row of result.cells) {
     const excel = row.excelCached ? showValue(row.excel) : "(no cached value)";
     const iron = row.error ? row.error : showValue(row.ironcalc);
-    lines.push(`| ${md(row.sheet)} | ${md(row.cell)} | ${md(row.formula)} | ${md(excel)} | ${md(iron)} | ${statusLabel(row.status)} |`);
+    lines.push(`| ${md(row.sheet)} | ${md(row.cell)} | ${md(displayFormula(row.formula))} | ${md(excel)} | ${md(iron)} | ${statusLabel(row.status)} |`);
   }
   lines.push("");
   return lines.join("\n");
+}
+
+function displayFormula(formula) {
+  return String(formula).replace(/_xl(fn|pm|ws)\./g, "");
+}
+
+function excelPhrase(group) {
+  const version = /^desktop Excel \((.+)\)$/.exec(group.where);
+  if (version) return `desktop Excel ${version[1]}, ${group.when}`;
+  return `${group.where}, ${group.when}`;
+}
+
+function excelLine(sources) {
+  if (!sources || sources.length === 0) return "TODO: Excel version and date are not recorded in fixtures/fixtures.json.";
+  const [primary, ...rest] = sources;
+  let line = `Expected values from ${excelPhrase(primary)}.`;
+  for (const group of rest) {
+    const names = group.fixtures.map((id) => (/^(F\d+)/.exec(id) || [id, id])[1]);
+    line += ` ${names.join(", ")}: ${excelPhrase(group)}.`;
+  }
+  return line;
+}
+
+function fillIntro() {
+  document.querySelector("#lede").textContent = `We tested spreadsheet engines against real Excel on ${scoreboard.cellCount} tricky formulas. Here's who matches, and you can check your own file.`;
+  document.querySelector("#excel-source").textContent = excelLine(scoreboard.excelSources);
 }
 
 function md(value) {
   return String(value).replace(/\|/g, "\\|").replace(/\n/g, " ");
 }
 
-function renderScoreboard() {
-  const intro = text("p", null, { class: "meta", id: "scoreboard-meta", "data-cells": String(scoreboard.cellCount), "data-fixtures": String(scoreboard.fixtureCount) });
-  intro.append(
-    document.createTextNode(`${scoreboard.cellCount} formula cells, ${scoreboard.fixtureCount} fixtures. `),
-    document.createTextNode(`Built from ${scoreboard.generatedFrom.join(" and ")}. Latest source date ${scoreboard.updated}. `),
-    document.createTextNode("A cell passes when the recorded value matches Excel. Strings, booleans, and errors are exact. Numbers use relative tolerance 1e-12. IronCalc Python, IronCalc JavaScript, and the Univer hook record the same value on every cell, so those three columns share that recorded value."),
-  );
+function sameEngineValues(leftId, rightId) {
+  return scoreboard.cells.every((cell) => {
+    const left = cell.engines[leftId];
+    const right = cell.engines[rightId];
+    return left.pass === right.pass && showValue(left.value) === showValue(right.value) && left.label === right.label;
+  });
+}
 
-  const cards = text("div", null, { class: "cards" });
-  for (const engine of scoreboard.engines) {
-    const card = text("article", null, {
-      class: "card",
+function renderScoreboard() {
+  const byId = Object.fromEntries(scoreboard.engines.map((engine) => [engine.id, engine]));
+  const calcIds = ["univer-native", "libreoffice", "ironcalc-js"];
+  const bars = text("div", null, { class: "bars", id: "scoreboard-meta", "data-cells": String(scoreboard.cellCount), "data-fixtures": String(scoreboard.fixtureCount) });
+  for (const id of calcIds) {
+    const engine = byId[id];
+    const row = text("div", null, {
+      class: "bar-row",
       "data-engine-id": engine.id,
       "data-passed": String(engine.passed),
       "data-total": String(engine.total),
       "data-percent": engine.percent,
     });
-    card.append(
-      text("div", engine.engine, { class: "who" }),
-      text("div", `${engine.version} · ${engine.mode}`, { class: "mode" }),
-      text("div", `${engine.passed}/${engine.total}`, { class: "ratio" }),
-      text("div", `${engine.percent} · ${missLabel(engine.total - engine.passed)}`, { class: "pct" }),
-    );
-    cards.append(card);
+    const track = text("div", null, { class: "bar-track" });
+    const fill = text("div", null, { class: "bar-fill" });
+    fill.style.width = `${(engine.passed / engine.total) * 100}%`;
+    track.append(fill);
+    const label = id === "univer-native"
+      ? `Univer ${engine.version} native`
+      : id === "libreoffice"
+        ? `LibreOffice ${engine.version}`
+        : `IronCalc ${engine.version}`;
+    row.append(text("div", label, { class: "bar-label" }), track, text("div", `${engine.passed}/${engine.total}`, { class: "bar-score" }));
+    bars.append(row);
   }
+  const ironSame = sameEngineValues("ironcalc-js", "ironcalc-py") && sameEngineValues("ironcalc-js", "univer-hook");
+  const ironNote = text(
+    "p",
+    ironSame
+      ? "IronCalc also runs in Python and inside Univer, with the same results."
+      : "IronCalc's Python build and the Univer hook are listed in the table.",
+    { class: "meta", id: "ironcalc-note" },
+  );
+  const read = byId["sheetjs-read"];
+  const write = byId["sheetjs-write"];
+  const sheetjsNote = text(
+    "p",
+    `SheetJS ${read.version} is a read/write check, not a calculator. Read ${read.passed}/${read.total}. Write ${write.passed}/${write.total}.`,
+    { class: "meta", id: "sheetjs-note" },
+  );
+
+  const how = document.createElement("details");
+  how.id = "how-scoring";
+  how.append(text("summary", "How scoring works"));
+  how.append(text("p", `A cell passes when the recorded value matches Excel. Strings, booleans, and errors are exact. Numbers use a relative tolerance of ${scoreboard.tolerance}.`));
+  how.append(text("p", `Built from ${scoreboard.generatedFrom.join(" and ")}. Latest source date ${scoreboard.updated}.`));
+  how.append(text("p", ironSame
+    ? "IronCalc Python, IronCalc JavaScript, and the Univer hook record the same value on every cell, so those columns share that recorded value."
+    : "IronCalc Python, IronCalc JavaScript, and the Univer hook are separate columns because their recorded values are not identical."));
 
   const strip = text("div", null, { class: "strip", id: "upstream" });
   strip.append(text("span", "Upstream fixes from this suite"));
@@ -369,14 +427,20 @@ function renderScoreboard() {
   }
   const resultSelect = document.createElement("select");
   resultSelect.setAttribute("aria-label", "Pass or fail");
-  resultSelect.append(text("option", "Pass and fail", { value: "" }));
-  resultSelect.append(text("option", "Pass", { value: "pass" }));
-  resultSelect.append(text("option", "Fail", { value: "fail" }));
+  resultSelect.append(text("option", "Failures", { value: "fail" }));
+  resultSelect.append(text("option", "All", { value: "" }));
+  resultSelect.append(text("option", "Passes", { value: "pass" }));
+  resultSelect.value = "fail";
+  const showSheetjs = document.createElement("input");
+  showSheetjs.type = "checkbox";
+  showSheetjs.id = "show-sheetjs";
+  const sheetjsToggle = text("label", null, { for: "show-sheetjs" });
+  sheetjsToggle.append(showSheetjs, document.createTextNode(" Show SheetJS columns"));
   const search = document.createElement("input");
   search.type = "search";
   search.placeholder = "Fixture, cell, formula";
   search.setAttribute("aria-label", "Filter scoreboard");
-  toolbar.append(fixtureSelect, engineSelect, resultSelect, search);
+  toolbar.append(fixtureSelect, engineSelect, resultSelect, sheetjsToggle, search);
 
   const shown = text("p", "", { class: "meta" });
   const wrap = text("div", null, { class: "table-wrap", id: "scoreboard-wrap" });
@@ -392,8 +456,8 @@ function renderScoreboard() {
     const td = document.createElement("td");
     td.className = entry.pass ? "pass" : "fail";
     td.dataset.pass = entry.pass ? "true" : "false";
-    if (!entry.pass) td.append(text("span", "fail", { class: "tag" }));
-    td.append(document.createTextNode(entry.label || showValue(entry.value)));
+    td.append(text("span", entry.pass ? "✓" : "✗", { class: "tick", title: entry.pass ? "pass" : "fail" }));
+    td.append(document.createTextNode(` ${entry.label || showValue(entry.value)}`));
     return td;
   }
 
@@ -402,7 +466,8 @@ function renderScoreboard() {
     const engineId = engineSelect.value;
     const result = resultSelect.value;
     const query = search.value.trim().toLowerCase();
-    const columns = engineId ? scoreboard.engines.filter((engine) => engine.id === engineId) : scoreboard.engines;
+    let columns = engineId ? scoreboard.engines.filter((engine) => engine.id === engineId) : scoreboard.engines;
+    if (!engineId && !showSheetjs.checked) columns = columns.filter((engine) => engine.kind !== "io");
     head.replaceChildren();
     cols.replaceChildren();
     const fixed = [["fixture", "14%"], ["cell", "9%"], ["formula", "20%"], ["excel", "7%"]];
@@ -416,7 +481,7 @@ function renderScoreboard() {
 
     const visible = scoreboard.cells.filter((cell) => {
       if (fixture && cell.fixture !== fixture) return false;
-      if (query && !`${cell.fixture} ${cell.cell} ${cell.formula}`.toLowerCase().includes(query)) return false;
+      if (query && !`${cell.fixture} ${cell.cell} ${cell.formula} ${displayFormula(cell.formula)}`.toLowerCase().includes(query)) return false;
       if (!result) return true;
       const considered = columns.map((engine) => cell.engines[engine.id].pass);
       const ok = considered.every(Boolean);
@@ -430,7 +495,7 @@ function renderScoreboard() {
       tr.append(
         text("td", cell.fixture, { class: "fixture" }),
         text("td", cell.cell),
-        text("td", cell.formula, { class: "formula", title: cell.source }),
+        text("td", displayFormula(cell.formula), { class: "formula", title: cell.source }),
         text("td", showValue(cell.excel), { "data-col": "excel" }),
       );
       for (const engine of columns) tr.append(engineCell(cell.engines[engine.id]));
@@ -439,9 +504,9 @@ function renderScoreboard() {
     shown.textContent = `Showing ${visible.length} of ${scoreboard.cellCount} cells.`;
   }
 
-  for (const control of [fixtureSelect, engineSelect, resultSelect]) control.addEventListener("change", paint);
+  for (const control of [fixtureSelect, engineSelect, resultSelect, showSheetjs]) control.addEventListener("change", paint);
   search.addEventListener("input", paint);
-  scoreRoot.replaceChildren(intro, cards, strip, toolbar, shown, wrap);
+  scoreRoot.replaceChildren(bars, ironNote, sheetjsNote, how, strip, toolbar, shown, wrap);
   paint();
 }
 
@@ -473,14 +538,15 @@ fileInput.addEventListener("change", () => {
   fileInput.value = "";
 });
 
+fillIntro();
 renderSamples();
 renderScoreboard();
 init()
   .then(() => {
     wasmReady = true;
-    setEngineStatus("ready", `${IRON_PACKAGE} ${IRON_VERSION} ready. Workbooks load with Model.fromXlsx.`);
+    setEngineStatus("ready", "Ready. Your file stays in this browser.");
   })
   .catch((err) => {
     const message = err instanceof Error ? err.message : String(err);
-    setEngineStatus("error", `IronCalc wasm failed to load: ${message}`);
+    setEngineStatus("error", `The calculator failed to load: ${message}`);
   });

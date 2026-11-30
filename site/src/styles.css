@@ -46,7 +46,8 @@ code, .mono, td, th, .drop-title, button, .file, input, select {
 nav { display: flex; gap: 14px; }
 nav a { color: #1c1c1c; }
 
-.lede { margin: 14px 0 28px; max-width: 68ch; }
+.lede { margin: 14px 0 6px; max-width: 68ch; }
+.excel-source { margin: 0 0 8px; max-width: 78ch; color: #3f3c36; }
 
 section { margin-top: 28px; }
 
@@ -153,23 +154,31 @@ tr.error td.status { color: #5b2a6b; }
   text-transform: uppercase;
 }
 
-.cards {
+.bars { margin: 12px 0 8px; }
+.bar-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 8px;
-  margin: 12px 0;
+  grid-template-columns: minmax(160px, 220px) 1fr 64px;
+  gap: 10px;
+  align-items: center;
+  margin: 7px 0;
 }
+.bar-label { font-size: 14px; }
+.bar-track { height: 10px; background: #e4e0d6; }
+.bar-fill { height: 10px; background: #1c1c1c; }
+.bar-score { font-size: 14px; text-align: right; }
+#ironcalc-note, #sheetjs-note { margin-top: 6px; }
+.cache-caveat { margin: 0 0 8px; max-width: 78ch; }
+.tick { font-weight: 650; }
 
-.card {
-  background: #fff;
-  border: 1px solid #1c1c1c;
-  padding: 10px;
+footer {
+  margin-top: 40px;
+  padding-top: 12px;
+  border-top: 1px solid #1c1c1c;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 13px;
 }
-
-.card .who { font-size: 13px; }
-.card .mode { color: #5c584f; font-size: 12px; margin-top: 2px; }
-.card .ratio { font-size: 20px; margin-top: 8px; }
-.card .pct { color: #5c584f; font-size: 12px; }
 
 .strip {
   display: flex;

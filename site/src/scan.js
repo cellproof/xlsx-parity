@@ -15,7 +15,7 @@ const CELL_LOGICAL = 4;
 const CELL_ERROR = 16;
 
 export const LOADER_SUMMARY =
-  "Excel's cached values come from SheetJS CE. Formulas are calculated by @ironcalc/wasm-xlsx Model.fromXlsx and evaluate().";
+  "Cached values are read from the file. IronCalc then calculates the formulas.";
 
 export function loaderDetail(sheetjsVersion, ironVersion) {
   return (

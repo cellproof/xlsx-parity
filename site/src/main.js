@@ -401,7 +401,7 @@ function renderScoreboard() {
   const links = [
     ["https://github.com/ironcalc/IronCalc/pull/1791", "#1791 merged", "COUNTA counts an omitted argument"],
     ["https://github.com/ironcalc/IronCalc/pull/1807", "#1807 merged", "T.INV(0, 1) returns #DIV/0!"],
-    ["https://github.com/ironcalc/IronCalc/pull/1815", "#1815 open", "LARGE and SMALL when k is not an integer or a boolean"],
+    ["https://github.com/ironcalc/IronCalc/pull/1815", "#1815 merged", "LARGE and SMALL when k is not an integer or a boolean"],
     ["https://github.com/ironcalc/IronCalc/pull/1816", "#1816 open", "SUMIFS criteria on legacy xlsx import"],
     ["https://github.com/ironcalc/IronCalc/pull/1817", "#1817 open", "ranges in the branches of IF"],
   ];

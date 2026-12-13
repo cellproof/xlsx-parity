@@ -404,6 +404,9 @@ function renderScoreboard() {
     ["https://github.com/ironcalc/IronCalc/pull/1815", "#1815 merged", "LARGE and SMALL when k is not an integer or a boolean"],
     ["https://github.com/ironcalc/IronCalc/pull/1816", "#1816 open", "SUMIFS criteria on legacy xlsx import"],
     ["https://github.com/ironcalc/IronCalc/pull/1817", "#1817 open", "ranges in the branches of IF"],
+    ["https://github.com/ironcalc/IronCalc/pull/1880", "#1880 open", "TEXT with format General matches Excel"],
+    ["https://github.com/ironcalc/IronCalc/pull/1921", "#1921 open", "NPV counts a direct boolean as 1 or 0 in its own period"],
+    ["https://github.com/ironcalc/IronCalc/pull/1922", "#1922 open", "VALUE and arithmetic read accounting parentheses as negatives"],
   ];
   for (const [href, label, title] of links) {
     const link = text("a", `${label} · ${title}`, { href, title });
